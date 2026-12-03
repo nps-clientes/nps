@@ -12,6 +12,7 @@
   var nps = function (rs) { if (!rs.length) return null; var p = 0, d = 0; rs.forEach(function (r) { if (r.nota >= 9) p++; else if (r.nota <= 6) d++; }); return Math.round((p - d) * 100 / rs.length); };
   var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var DIA = 864e5;
+  var esFecha = function (s) { return /^\d{4}-\d{2}-\d{2}/.test(String(s || '')); };
   var aMs = function (s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); };
   var hoyStr = function () { var d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 10); };
   function toast(m) { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 3200); }
@@ -98,6 +99,13 @@
 
   // ---------- Pintar ----------
   function render() {
+    try { pintar(); } catch (err) {
+      console.error(err);
+      toast('No se pudo dibujar parte del tablero: ' + err.message);
+    }
+  }
+
+  function pintar() {
     var publicos = Array.from(new Set(datos.invitados.map(function (x) { return x.publico || 'referentes'; })));
     if (!aud || publicos.indexOf(aud) < 0) aud = publicos[0] || 'referentes';
     var A = AUD[aud] || AUD.referentes;
@@ -118,9 +126,9 @@
     var hoy = hoyStr();
 
     // Ola: desde el primer envío hasta el cierre (o 21 días)
-    var inicios = datos.invitados.map(function (x) { return x.invitacion; }).filter(Boolean).concat(resp.map(function (r) { return r.dia; })).sort();
+    var inicios = datos.invitados.map(function (x) { return x.invitacion; }).concat(resp.map(function (r) { return r.dia; })).filter(esFecha).sort();
     var ini = inicios[0] || hoy;
-    var fin = datos.cierre || new Date(aMs(ini) + 20 * DIA).toISOString().slice(0, 10);
+    var fin = esFecha(datos.cierre) && datos.cierre >= ini ? datos.cierre : new Date(aMs(ini) + 20 * DIA).toISOString().slice(0, 10);
     var WAVE = Math.max(1, Math.round((aMs(fin) - aMs(ini)) / DIA) + 1);
     var TODAY = Math.min(WAVE - 1, Math.max(0, Math.round((aMs(hoy) - aMs(ini)) / DIA)));
     var fmt = function (d) { var x = new Date(aMs(ini) + d * DIA); return x.getUTCDate() + ' ' + MES[x.getUTCMonth()]; };
